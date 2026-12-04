@@ -7,6 +7,7 @@ import {
   TextInput,
   FlatList,
   TouchableOpacity,
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -33,6 +34,7 @@ interface Observacao {
 
 interface PetCondominio {
   id: string;
+  fotoUrl: string | null;
   nome: string;
   especie: Especie;
   raca: string;
@@ -116,9 +118,13 @@ function CartaoPet({ pet, aptoExcedeLimite, onAdicionarObservacao, onRemover }: 
   return (
     <View style={styles.cartao}>
       <View style={styles.cartaoTopo}>
-        <View style={[styles.avatar, { backgroundColor: config.cor }]}>
-          <Text style={styles.avatarTexto}>{pet.nome.charAt(0)}</Text>
-        </View>
+        {pet.fotoUrl ? (
+          <Image source={{ uri: pet.fotoUrl }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: config.cor }]}>
+            <Text style={styles.avatarTexto}>{pet.nome.charAt(0)}</Text>
+          </View>
+        )}
 
         <View style={styles.cartaoInfo}>
           <Text style={styles.cartaoNome}>{pet.nome}</Text>
@@ -302,7 +308,7 @@ export default function TelaPetsSindico() {
   async function carregarPets() {
     const { data: petsData, error } = await supabase
       .from('pets')
-      .select('id, morador_id, nome, especie, raca, cor, porte, caracteristicas, vacinacao_em_dia');
+      .select('id, morador_id, nome, especie, raca, cor, porte, caracteristicas, foto_url, vacinacao_em_dia');
 
     if (error) {
       Alert.alert('Erro', 'Não foi possível carregar os pets do condomínio.');
@@ -338,6 +344,7 @@ export default function TelaPetsSindico() {
         const perfil = perfilPorId.get(p.morador_id);
         return {
           id: p.id,
+          fotoUrl: p.foto_url ?? null,
           nome: p.nome,
           especie: p.especie,
           raca: p.raca ?? '',
@@ -558,6 +565,7 @@ const styles = StyleSheet.create({
   },
   filtrosScroll: {
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 12,
     marginBottom: 6,
   },

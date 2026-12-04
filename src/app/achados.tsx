@@ -7,7 +7,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -250,7 +249,7 @@ function ModalNovoItem({ visivel, onFechar, onEnviar }: ModalNovoItemProps) {
   return (
     <Modal visible={visivel} animationType="slide" transparent onRequestClose={limparEFechar}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={styles.modalFundo}
       >
         <View style={styles.modalCartao}>
@@ -560,6 +559,7 @@ const styles = StyleSheet.create({
   },
   filtrosScroll: {
     flexGrow: 0,
+    flexShrink: 0,
     marginBottom: 8,
   },
   filtrosConteudo: {

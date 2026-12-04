@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -332,7 +333,8 @@ export default function VisitantesAutorizados() {
       </ScrollView>
 
       <Modal visible={modalVisivel} animationType="slide" transparent onRequestClose={() => setModalVisivel(false)}>
-        <View style={styles.modalFundo}>
+        {/* Sobe só a janela junto com o teclado, para as caixas de texto ficarem visíveis */}
+        <KeyboardAvoidingView behavior="padding" style={styles.modalFundo}>
           <View style={styles.modalCartao}>
             <Text style={styles.modalTitulo}>Autorizar novo visitante</Text>
 
@@ -378,7 +380,7 @@ export default function VisitantesAutorizados() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={!!visitanteQr} animationType="fade" transparent onRequestClose={() => setVisitanteQr(null)}>

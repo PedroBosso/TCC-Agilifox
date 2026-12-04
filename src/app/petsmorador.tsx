@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -12,6 +13,8 @@ import {
   Platform,
   KeyboardAvoidingView,
   Alert,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TituloComVoltar } from '../components/BotaoVoltar';
@@ -35,6 +38,50 @@ interface Pet {
   castrado: boolean;
   vacinacaoEmDia: boolean;
   caracteristicas: string;
+  fotoUrl: string | null;
+}
+
+type DadosPet = Omit<Pet, 'id' | 'fotoUrl'>;
+
+interface FotoEscolhida {
+  uri: string;
+  mimeType?: string | null;
+}
+
+// O que fazer com a foto ao salvar: enviar uma nova, apagar a atual ou deixar como está.
+interface AlteracaoFoto {
+  nova: FotoEscolhida | null;
+  remover: boolean;
+}
+
+// ---------- Fotos ----------
+
+const BUCKET_FOTOS = 'pets';
+
+// Extrai o caminho do arquivo no Storage a partir do endereço público da foto.
+function caminhoDaFoto(url: string): string | null {
+  const partes = url.split(`/object/public/${BUCKET_FOTOS}/`);
+  return partes[1] ? partes[1].split('?')[0] : null;
+}
+
+async function enviarFoto(userId: string, petId: string, foto: FotoEscolhida): Promise<string> {
+  const resposta = await fetch(foto.uri);
+  const conteudo = await resposta.arrayBuffer();
+  const tipo = foto.mimeType ?? 'image/jpeg';
+  const extensao = tipo === 'image/jpeg' ? 'jpg' : tipo.split('/')[1] ?? 'jpg';
+  // A pasta com o id do morador é o que as regras do Storage conferem.
+  const caminho = `${userId}/${petId}-${Date.now()}.${extensao}`;
+
+  const { error } = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, conteudo, { contentType: tipo });
+  if (error) throw error;
+
+  return supabase.storage.from(BUCKET_FOTOS).getPublicUrl(caminho).data.publicUrl;
+}
+
+// Apaga o arquivo antigo sem travar o fluxo: se falhar, só sobra um arquivo sem uso.
+async function apagarFoto(url: string | null) {
+  const caminho = url ? caminhoDaFoto(url) : null;
+  if (caminho) await supabase.storage.from(BUCKET_FOTOS).remove([caminho]);
 }
 
 // ---------- Configuração visual ----------
@@ -82,9 +129,13 @@ function CartaoPet({ pet, onEditar, onRemover }: CartaoPetProps) {
   return (
     <View style={styles.cartao}>
       <View style={styles.cartaoTopo}>
-        <View style={[styles.avatar, { backgroundColor: config.cor }]}>
-          <Text style={styles.avatarTexto}>{pet.nome.charAt(0)}</Text>
-        </View>
+        {pet.fotoUrl ? (
+          <Image source={{ uri: pet.fotoUrl }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: config.cor }]}>
+            <Text style={styles.avatarTexto}>{pet.nome.charAt(0)}</Text>
+          </View>
+        )}
 
         <View style={styles.cartaoInfo}>
           <Text style={styles.cartaoNome}>{pet.nome}</Text>
@@ -141,11 +192,14 @@ function EstadoVazio() {
 interface ModalPetProps {
   visivel: boolean;
   petEditando: Pet | null;
+  salvando: boolean;
   onFechar: () => void;
-  onSalvar: (dados: Omit<Pet, 'id'>, idEdicao: string | null) => void;
+  onSalvar: (dados: DadosPet, idEdicao: string | null, foto: AlteracaoFoto) => void;
 }
 
-function ModalPet({ visivel, petEditando, onFechar, onSalvar }: ModalPetProps) {
+function ModalPet({ visivel, petEditando, salvando, onFechar, onSalvar }: ModalPetProps) {
+  const [fotoNova, setFotoNova] = useState<FotoEscolhida | null>(null);
+  const [removerFoto, setRemoverFoto] = useState(false);
   const [nome, setNome] = useState('');
   const [especie, setEspecie] = useState<Especie>('cachorro');
   const [raca, setRaca] = useState('');
@@ -169,10 +223,49 @@ function ModalPet({ visivel, petEditando, onFechar, onSalvar }: ModalPetProps) {
       setCastrado(petEditando?.castrado ?? false);
       setVacinacaoEmDia(petEditando?.vacinacaoEmDia ?? false);
       setCaracteristicas(petEditando?.caracteristicas ?? '');
+      setFotoNova(null);
+      setRemoverFoto(false);
     }
   }, [visivel, petEditando]);
 
-  const podeSalvar = nome.trim().length > 0 && cor.trim().length > 0;
+  const podeSalvar = nome.trim().length > 0 && cor.trim().length > 0 && !salvando;
+  const fotoExibida = fotoNova?.uri ?? (removerFoto ? null : petEditando?.fotoUrl ?? null);
+
+  async function escolherFoto(origem: 'camera' | 'galeria') {
+    const permissao =
+      origem === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permissao.granted) {
+      Alert.alert(
+        'Permissão negada',
+        origem === 'camera'
+          ? 'Libere o acesso à câmera para tirar a foto do pet.'
+          : 'Libere o acesso às fotos para escolher a imagem do pet.'
+      );
+      return;
+    }
+
+    const opcoes: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.6,
+    };
+    const resultado =
+      origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+
+    if (resultado.canceled) return;
+    const arquivo = resultado.assets[0];
+    setFotoNova({ uri: arquivo.uri, mimeType: arquivo.mimeType });
+    setRemoverFoto(false);
+  }
+
+  function handleRemoverFoto() {
+    setFotoNova(null);
+    setRemoverFoto(true);
+  }
 
   function handleSalvar() {
     if (!podeSalvar) return;
@@ -189,7 +282,8 @@ function ModalPet({ visivel, petEditando, onFechar, onSalvar }: ModalPetProps) {
         vacinacaoEmDia,
         caracteristicas: caracteristicas.trim() || 'Sem características adicionais informadas.',
       },
-      petEditando?.id ?? null
+      petEditando?.id ?? null,
+      { nova: fotoNova, remover: removerFoto }
     );
   }
 
@@ -208,9 +302,28 @@ function ModalPet({ visivel, petEditando, onFechar, onSalvar }: ModalPetProps) {
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.avatarPreview}>
-              <View style={[styles.avatarGrande, { backgroundColor: CONFIG_ESPECIE[especie].cor }]}>
-                <Text style={styles.avatarGrandeTexto}>{nome.charAt(0) || '?'}</Text>
+              {fotoExibida ? (
+                <Image source={{ uri: fotoExibida }} style={styles.avatarGrande} />
+              ) : (
+                <View style={[styles.avatarGrande, { backgroundColor: CONFIG_ESPECIE[especie].cor }]}>
+                  <Text style={styles.avatarGrandeTexto}>{nome.charAt(0) || '?'}</Text>
+                </View>
+              )}
+
+              <View style={styles.fotoBotoes}>
+                <TouchableOpacity style={styles.fotoBotao} onPress={() => escolherFoto('camera')} activeOpacity={0.8}>
+                  <Text style={styles.fotoBotaoTexto}>Câmera</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.fotoBotao} onPress={() => escolherFoto('galeria')} activeOpacity={0.8}>
+                  <Text style={styles.fotoBotaoTexto}>Galeria</Text>
+                </TouchableOpacity>
+                {fotoExibida && (
+                  <TouchableOpacity style={styles.fotoBotao} onPress={handleRemoverFoto} activeOpacity={0.8}>
+                    <Text style={styles.fotoBotaoTextoRemover}>Remover</Text>
+                  </TouchableOpacity>
+                )}
               </View>
+              <Text style={styles.fotoDica}>A foto ajuda a portaria a reconhecer o seu pet.</Text>
             </View>
 
             <Text style={styles.campoLabel}>Espécie</Text>
@@ -334,7 +447,11 @@ function ModalPet({ visivel, petEditando, onFechar, onSalvar }: ModalPetProps) {
               disabled={!podeSalvar}
               activeOpacity={0.85}
             >
-              <Text style={styles.botaoEnviarTexto}>Salvar pet</Text>
+              {salvando ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.botaoEnviarTexto}>Salvar pet</Text>
+              )}
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -349,6 +466,7 @@ export default function TelaMeusPets() {
   const [pets, setPets] = useState<Pet[]>([]);
   const [modalVisivel, setModalVisivel] = useState(false);
   const [petEditando, setPetEditando] = useState<Pet | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     carregarPets();
@@ -366,7 +484,7 @@ export default function TelaMeusPets() {
 
     const { data, error } = await supabase
       .from('pets')
-      .select('id, nome, especie, raca, cor, porte, sexo, idade, castrado, vacinacao_em_dia, caracteristicas')
+      .select('id, nome, especie, raca, cor, porte, sexo, idade, castrado, vacinacao_em_dia, caracteristicas, foto_url')
       .eq('morador_id', user.id);
 
     if (error) {
@@ -387,6 +505,7 @@ export default function TelaMeusPets() {
         castrado: p.castrado ?? false,
         vacinacaoEmDia: p.vacinacao_em_dia ?? false,
         caracteristicas: p.caracteristicas ?? '',
+        fotoUrl: p.foto_url ?? null,
       }))
     );
   }
@@ -401,7 +520,7 @@ export default function TelaMeusPets() {
     setModalVisivel(true);
   }
 
-  async function handleSalvarPet(dados: Omit<Pet, 'id'>, idEdicao: string | null) {
+  async function handleSalvarPet(dados: DadosPet, idEdicao: string | null, foto: AlteracaoFoto) {
     const payload = {
       nome: dados.nome,
       especie: dados.especie,
@@ -415,40 +534,69 @@ export default function TelaMeusPets() {
       caracteristicas: dados.caracteristicas,
     };
 
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      Alert.alert('Erro', 'Não foi possível identificar o usuário logado.');
+      return;
+    }
+
+    setSalvando(true);
+
+    // Primeiro salva os dados do pet; a foto precisa do id dele para o nome do arquivo.
+    let petId = idEdicao;
     if (idEdicao) {
       const { error } = await supabase.from('pets').update(payload).eq('id', idEdicao);
       if (error) {
+        setSalvando(false);
         Alert.alert('Erro', 'Não foi possível atualizar o pet.');
         return;
       }
     } else {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        Alert.alert('Erro', 'Não foi possível identificar o usuário logado.');
-        return;
-      }
-
-      const { error } = await supabase.from('pets').insert({ ...payload, morador_id: user.id });
-      if (error) {
+      const { data, error } = await supabase
+        .from('pets')
+        .insert({ ...payload, morador_id: user.id })
+        .select('id')
+        .single();
+      if (error || !data) {
+        setSalvando(false);
         Alert.alert('Erro', 'Não foi possível cadastrar o pet.');
         return;
       }
+      petId = data.id;
     }
 
+    const fotoAntiga = idEdicao ? petEditando?.fotoUrl ?? null : null;
+
+    if (foto.nova && petId) {
+      try {
+        const url = await enviarFoto(user.id, petId, foto.nova);
+        const { error } = await supabase.from('pets').update({ foto_url: url }).eq('id', petId);
+        if (error) throw error;
+        await apagarFoto(fotoAntiga);
+      } catch {
+        Alert.alert('Atenção', 'O pet foi salvo, mas não foi possível enviar a foto. Tente de novo pelo botão Editar.');
+      }
+    } else if (foto.remover && fotoAntiga && petId) {
+      const { error } = await supabase.from('pets').update({ foto_url: null }).eq('id', petId);
+      if (!error) await apagarFoto(fotoAntiga);
+    }
+
+    setSalvando(false);
     setModalVisivel(false);
     carregarPets();
   }
 
-  async function handleRemoverPet(id: string) {
-    const { error } = await supabase.from('pets').delete().eq('id', id);
+  async function handleRemoverPet(pet: Pet) {
+    const { error } = await supabase.from('pets').delete().eq('id', pet.id);
     if (error) {
       Alert.alert('Erro', 'Não foi possível remover o pet.');
       return;
     }
-    setPets((atual) => atual.filter((p) => p.id !== id));
+    await apagarFoto(pet.fotoUrl);
+    setPets((atual) => atual.filter((p) => p.id !== pet.id));
   }
 
   return (
@@ -466,7 +614,7 @@ export default function TelaMeusPets() {
         data={pets}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <CartaoPet pet={item} onEditar={() => handleAbrirEdicao(item)} onRemover={() => handleRemoverPet(item.id)} />
+          <CartaoPet pet={item} onEditar={() => handleAbrirEdicao(item)} onRemover={() => handleRemoverPet(item)} />
         )}
         contentContainerStyle={pets.length === 0 ? styles.listaVaziaContainer : styles.listaConteudo}
         ListEmptyComponent={<EstadoVazio />}
@@ -480,6 +628,7 @@ export default function TelaMeusPets() {
       <ModalPet
         visivel={modalVisivel}
         petEditando={petEditando}
+        salvando={salvando}
         onFechar={() => setModalVisivel(false)}
         onSalvar={handleSalvarPet}
       />
@@ -717,6 +866,32 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 28,
+  },
+  fotoBotoes: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  fotoBotao: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F0ECE5',
+  },
+  fotoBotaoTexto: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2B2823',
+  },
+  fotoBotaoTextoRemover: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#C0392B',
+  },
+  fotoDica: {
+    fontSize: 12,
+    color: '#8A8377',
+    marginTop: 8,
   },
   campoLabel: {
     fontSize: 13,

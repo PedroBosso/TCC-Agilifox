@@ -77,6 +77,12 @@ seu editor, copie todo o conteúdo, cole no SQL Editor do Supabase e clique em
     trava das contas lançadas pelo síndico: o morador só pode confirmar o
     pagamento, com a data gravada pelo banco, e o síndico pode excluir contas
     que ainda não foram pagas.
+13. [`supabase/migrations/0013_apagar_para_mim.sql`](supabase/migrations/0013_apagar_para_mim.sql) —
+    "Apagar para mim" nas conversas: cada pessoa pode esconder mensagens da
+    própria tela, sem apagar para os outros.
+14. [`supabase/migrations/0014_fotos_pets.sql`](supabase/migrations/0014_fotos_pets.sql) —
+    foto dos pets: coluna `foto_url` na tabela `pets` e o espaço de arquivos
+    `pets`, onde cada morador só envia e apaga fotos na própria pasta.
 
 Se algum arquivo falhar no meio, corrija o erro reportado antes de continuar
 (normalmente indica que um passo anterior não rodou por completo).

@@ -30,7 +30,7 @@ TCC-Agilifox/
 │   ├── components/     → pedaços de tela reutilizáveis (ex.: a seta de voltar usada em todas as telas)
 │   ├── lib/supabase.ts → a "ponte" que conecta o app ao banco de dados
 │   └── theme/          → cores e tamanhos padronizados
-├── supabase/migrations/→ os comandos SQL que criam o banco (12 arquivos)
+├── supabase/migrations/→ os comandos SQL que criam o banco (14 arquivos)
 ├── assets/images/      → ícones e imagens
 ├── app.json            → configurações do app (nome, ícone, plugins)
 └── .env                → endereço e chave do seu banco (não vai para o GitHub)
@@ -207,6 +207,11 @@ Conversa privada entre um morador e o síndico ou a portaria. Como pode haver
 vários porteiros, não é uma conversa pessoa-a-pessoa: é uma "caixa" por assunto,
 onde qualquer porteiro de plantão pode responder.
 
+Nas duas conversas, segurar uma mensagem abre a opção **"Apagar para mim"**,
+como no WhatsApp. A mensagem some só da tela de quem apagou: ela continua no
+banco e as outras pessoas seguem vendo. A tabela `mensagens_ocultas` guarda
+apenas quem escondeu qual mensagem, e cada pessoa só enxerga as próprias marcações.
+
 ### Assembleias e lista de presença
 O síndico agenda a assembleia com o link da reunião. Quando o morador toca em
 "Entrar na reunião", o app **registra a presença antes de abrir o link**. O
@@ -297,6 +302,10 @@ executados **em ordem**:
   assembleias e a trava que impede o usuário de alterar o próprio papel
 - **0012** — trava das contas: o morador só confirma o pagamento, com a data
   gravada pelo banco, e o síndico pode excluir contas ainda não pagas
+- **0013** — "Apagar para mim" nas conversas: a mensagem some só da tela de
+  quem apagou, e as outras pessoas continuam vendo
+- **0014** — foto dos pets: o morador tira ou escolhe a foto, e o síndico e a
+  portaria veem a foto no cadastro do animal
 
 O passo a passo para rodar tudo isso está em
 [SUPABASE_SETUP.md](SUPABASE_SETUP.md).

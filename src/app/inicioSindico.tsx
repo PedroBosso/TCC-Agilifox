@@ -81,7 +81,6 @@ export default function InicioSindico(){
                    <Text style={styles.headerText}>Jardim das Flores</Text>
                </View>
                <View style={styles.iconGroup}>
-                   <Image style={styles.int} source={require('../../assets/images/int.png')} />
                    <TouchableOpacity onPress={() => setPopupVisivel(true)} activeOpacity={0.8}>
                        <View style={styles.userIconWrapper}>
                            {fotoUrl ? (
@@ -178,11 +177,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-    },
-    int: {
-        width: 50,
-        height: 50,
-        borderRadius: 10,
     },
     userIconWrapper: {
         width: 50,

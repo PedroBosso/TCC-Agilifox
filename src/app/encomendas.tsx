@@ -7,7 +7,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -184,7 +183,7 @@ function ModalCodigo({ encomenda, onFechar, onSalvar, onRemover }: ModalCodigoPr
 
   return (
     <Modal visible={!!encomenda} animationType="slide" transparent onRequestClose={onFechar}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalFundo}>
+      <KeyboardAvoidingView behavior="padding" style={styles.modalFundo}>
         <View style={styles.modalCartao}>
           <View style={styles.modalAlcinha} />
 
@@ -281,7 +280,7 @@ function ModalNovaEncomenda({ visivel, onFechar, onRegistrar }: ModalNovaEncomen
 
   return (
     <Modal visible={visivel} animationType="slide" transparent onRequestClose={limparEFechar}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalFundo}>
+      <KeyboardAvoidingView behavior="padding" style={styles.modalFundo}>
         <View style={styles.modalCartao}>
           <View style={styles.modalAlcinha} />
 

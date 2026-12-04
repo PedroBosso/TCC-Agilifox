@@ -110,8 +110,15 @@ export default function MensagensThread() {
 
     const nomePorId = new Map((perfisAutores ?? []).map((p) => [p.id, p.nome]));
 
+    // Mensagens que este usuário apagou para si não aparecem para ele.
+    const { data: ocultas } = await supabase
+      .from('mensagens_ocultas')
+      .select('mensagem_direta_id')
+      .not('mensagem_direta_id', 'is', null);
+    const idsOcultos = new Set((ocultas ?? []).map((linha) => linha.mensagem_direta_id));
+
     setMensagens(
-      (data ?? []).map((linha) => ({
+      (data ?? []).filter((linha) => !idsOcultos.has(linha.id)).map((linha) => ({
         id: linha.id,
         texto: linha.texto,
         criado_em: linha.criado_em,
@@ -160,6 +167,23 @@ export default function MensagensThread() {
     setTexto('');
   }
 
+  // Apagar para mim: a mensagem some só da tela de quem apagou.
+  function confirmarApagar(mensagem: Mensagem) {
+    Alert.alert('Apagar mensagem', 'A mensagem some só da sua tela. A outra pessoa continua vendo.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Apagar para mim', style: 'destructive', onPress: () => apagarParaMim(mensagem.id) },
+    ]);
+  }
+
+  async function apagarParaMim(mensagemId: string) {
+    const { error } = await supabase.from('mensagens_ocultas').insert({ mensagem_direta_id: mensagemId });
+    if (error && error.code !== '23505') {
+      Alert.alert('Erro', 'Não foi possível apagar a mensagem.');
+      return;
+    }
+    setMensagens((atual) => atual.filter((m) => m.id !== mensagemId));
+  }
+
   if (carregando) {
     return (
       <View style={[styles.container, styles.centralizado]}>
@@ -186,10 +210,14 @@ export default function MensagensThread() {
           renderItem={({ item }) => {
             const minha = item.autor_id === userId;
             return (
-              <View style={[styles.bolha, minha ? styles.bolhaMinha : styles.bolhaOutro]}>
+              <Pressable
+                style={({ pressed }) => [styles.bolha, minha ? styles.bolhaMinha : styles.bolhaOutro, pressed && { opacity: 0.7 }]}
+                onLongPress={() => confirmarApagar(item)}
+                delayLongPress={400}
+              >
                 {!minha && <Text style={styles.nomeAutor}>{item.autor_nome}</Text>}
                 <Text style={[styles.textoMensagem, minha && styles.textoMensagemMinha]}>{item.texto}</Text>
-              </View>
+              </Pressable>
             );
           }}
         />

@@ -8,7 +8,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -184,7 +183,7 @@ export default function Comunicados() {
 
       <Modal visible={modalVisivel} animationType="slide" transparent onRequestClose={fecharModal}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.modalFundo}
         >
           <View style={styles.modalCartao}>

@@ -815,10 +815,12 @@ const styles = StyleSheet.create({
   },
   filtrosScroll: {
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 14,
   },
   filtrosScrollSecundario: {
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
     marginBottom: 6,
   },

@@ -613,6 +613,7 @@ const styles = StyleSheet.create({
   },
   filtrosScroll: {
     flexGrow: 0,
+    flexShrink: 0,
     marginBottom: 8,
   },
   filtrosConteudo: {
